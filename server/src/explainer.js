@@ -57,46 +57,47 @@ function compactReport(report) {
 
 // ---------- providers ----------
 
-async function callModel(system, user, { json = false, maxTokens = 1200 } = {}) {
-  const timeout = AbortSignal.timeout(Number(process.env.AI_TIMEOUT_MS || 45000));
+// Busy (429) or server errors (5xx) are retried, then other models are tried, so a demo never
+// depends on one model being free at that moment. Override the backups with AI_FALLBACK_MODELS.
+const FALLBACKS = {
+  gemini: ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'],
+  openai: [],
+  anthropic: [],
+};
+const RETRYABLE = (status) => status === 429 || status === 408 || status >= 500;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function modelChain() {
+  const extra = (process.env.AI_FALLBACK_MODELS || '').split(',').map((m) => m.trim()).filter(Boolean);
+  return [...new Set([MODEL, ...extra, ...(FALLBACKS[PROVIDER] || [])])];
+}
+
+async function callOnce(model, system, user, { json, maxTokens }) {
+  const timeout = AbortSignal.timeout(Number(process.env.AI_TIMEOUT_MS || 30000));
+  let res;
   if (PROVIDER === 'anthropic') {
-    const res = await fetch(process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1/messages', {
+    res = await fetch(process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1/messages', {
       method: 'POST',
       signal: timeout,
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
+      headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
     });
-    const body = await res.json();
-    if (!res.ok) throw new Error(`Anthropic ${res.status}: ${body?.error?.message || JSON.stringify(body)}`);
-    return body.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
-  }
-  if (PROVIDER === 'openai') {
+  } else if (PROVIDER === 'openai') {
     const base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
-    const res = await fetch(`${base}/chat/completions`, {
+    res = await fetch(`${base}/chat/completions`, {
       method: 'POST',
       signal: timeout,
       headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
       body: JSON.stringify({
-        model: MODEL,
+        model,
         max_tokens: maxTokens,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user },
-        ],
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         ...(json ? { response_format: { type: 'json_object' } } : {}),
       }),
     });
-    const body = await res.json();
-    if (!res.ok) throw new Error(`OpenAI ${res.status}: ${body?.error?.message || JSON.stringify(body)}`);
-    return body.choices[0].message.content;
-  }
-  if (PROVIDER === 'gemini') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${process.env.GEMINI_API_KEY}`;
-    const res = await fetch(url, {
+  } else if (PROVIDER === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${process.env.GEMINI_API_KEY}`;
+    res = await fetch(url, {
       method: 'POST',
       signal: timeout,
       headers: { 'content-type': 'application/json' },
@@ -106,11 +107,41 @@ async function callModel(system, user, { json = false, maxTokens = 1200 } = {}) 
         generationConfig: { maxOutputTokens: maxTokens, ...(json ? { responseMimeType: 'application/json' } : {}) },
       }),
     });
-    const body = await res.json();
-    if (!res.ok) throw new Error(`Gemini ${res.status}: ${body?.error?.message || JSON.stringify(body)}`);
-    return body.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+  } else {
+    throw new Error('No AI provider configured');
   }
-  throw new Error('No AI provider configured');
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(`${PROVIDER} ${res.status} (${model}): ${body?.error?.message || JSON.stringify(body).slice(0, 200)}`);
+    err.status = res.status;
+    throw err;
+  }
+  if (PROVIDER === 'anthropic') return body.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
+  if (PROVIDER === 'openai') return body.choices[0].message.content;
+  const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+  if (!text) throw Object.assign(new Error(`gemini returned no text (${model})`), { status: 502 });
+  return text;
+}
+
+let lastModelUsed = null;
+async function callModel(system, user, { json = false, maxTokens = 1200 } = {}) {
+  let lastErr;
+  for (const model of modelChain()) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const text = await callOnce(model, system, user, { json, maxTokens });
+        lastModelUsed = model;
+        return text;
+      } catch (err) {
+        lastErr = err;
+        // 404/400 for a model name: skip straight to the next model. Busy/5xx: retry once, then move on.
+        if (err.status === 404 || err.status === 400) break;
+        if (!RETRYABLE(err.status ?? 500)) throw err;
+        if (attempt === 0) await sleep(900);
+      }
+    }
+  }
+  throw lastErr;
 }
 
 function extractJson(text) {
@@ -291,6 +322,7 @@ export async function explain(report) {
       fallbackReason = err.message;
     }
   }
+  if (explanation && lastModelUsed) model = lastModelUsed;
   if (!explanation) {
     explanation = ruleBasedExplanation(report);
     provider = 'rule-based';
@@ -330,5 +362,5 @@ export async function ask(report, question, history = []) {
     .join('\n');
   const user = `Risk report JSON:\n${JSON.stringify(compactReport(report))}\n\n${convo ? `Conversation so far:\n${convo}\n\n` : ''}Question: ${q}`;
   const answer = (await callModel(SYSTEM_ASK, user, { maxTokens: 500 })).trim();
-  return { provider: status.provider, model: status.model, answer, grounding: groundingCheck(answer, report) };
+  return { provider: status.provider, model: lastModelUsed || status.model, answer, grounding: groundingCheck(answer, report) };
 }
