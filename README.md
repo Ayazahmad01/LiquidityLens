@@ -38,6 +38,12 @@ liquiditylens/
 
 **Commodities** (`stockData.js` → `FUTURES`): gold, silver, platinum, copper, WTI and Brent crude, natural gas, using front-month futures from Yahoo Finance (`GC=F`, `SI=F`, `PL=F`, `HG=F`, `CL=F`, `BZ=F`, `NG=F`), delayed about 10 minutes. Quantity is in the physical unit (oz, lb, barrels, MMBtu). Exchange volume in contracts is converted by contract size (gold 100 oz, silver 5,000 oz, platinum 50 oz, copper 25,000 lb, oil 1,000 bbl, gas 10,000 MMBtu); depth is modeled like stocks. Also available: **tokenized gold PAXG** (one token = one troy ounce, with a **live Binance order book**) and the ETFs **GLD, SLV, USO** (stock path).
 
+**Your profit or loss** (optional "What did you pay?" field): a waterfall chart goes *paid → on screen → exit cost → you receive*, with paper P&L versus real P&L after selling, the break-even market price, and a warning when selling would turn a profit into a loss. It's stored in the report as `pnl` and covered by the on-chain fingerprint.
+
+**Best time to sell** (`report.horizonCurve`): the same position priced for now / 1h / 4h / 24h / 7d, showing normal-day cost, rough-day cost and the ±1σ price swing. Unrealistic horizons are flagged "Too fast", and the cheapest feasible one is highlighted. Tap a bar to recalculate.
+
+**Visual-first results:** scenario rows with cost bars, a score ring with six factor bars, a 7-day price sparkline, and the AI explanation cut to three takeaways (full text on demand). A 4-second animated splash plays once per visit; tap to skip.
+
 **Compare mode** (`/api/compare`, `CompareForm.jsx`, `CompareResults.jsx`): sell the same USD amount of 2–8 stocks and coins, then rank them by exit cost and liquidity score. Open any row for the full report.
 
 ---

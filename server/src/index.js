@@ -76,11 +76,11 @@ app.get('/api/market/:symbol', wrap(async (req, res) => {
 
 // Steps 3–5: indicators → metrics → scenarios (Agent 1 + Agent 2)
 app.post('/api/analyze', wrap(async (req, res) => {
-  const { symbol, assetClass, quantity, valueUsd, horizon, feeBps } = req.body || {};
+  const { symbol, assetClass, quantity, valueUsd, horizon, feeBps, buyPrice } = req.body || {};
   const snap = await getSnapshot(symbol, assetClass);
   // Either a quantity of units/shares, or a USD amount converted at the displayed price.
   const qty = Number(valueUsd) > 0 ? Number(valueUsd) / snap.lastPrice : quantity;
-  const report = analyze(snap, { quantity: qty, horizon, feeBps });
+  const report = analyze(snap, { quantity: qty, horizon, feeBps, buyPrice });
   saveReport(report);
   res.json(withFingerprint(report));
 }));
@@ -100,7 +100,7 @@ app.post('/api/compare', wrap(async (req, res) => {
         const snap = await getSnapshot(a.symbol, a.assetClass);
         if (!USD_QUOTES.includes(snap.quote)) throw new Error(`${snap.symbol} is not priced in USD; pick a USD/USDT pair.`);
         const quantity = amount / snap.lastPrice;
-        const r = analyze(snap, { quantity, horizon, feeBps });
+        const r = analyze(snap, { quantity, horizon, feeBps }, { withCurve: false });
         const by = Object.fromEntries(r.scenarios.map((s) => [s.key, s]));
         return {
           symbol: r.asset.symbol,

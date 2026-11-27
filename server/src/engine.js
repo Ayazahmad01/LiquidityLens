@@ -171,7 +171,7 @@ function newReportId() {
 
 // ---------- main pipeline ----------
 
-export function analyze(snapshot, input) {
+export function analyze(snapshot, input, opts = {}) {
   const quantity = Number(input.quantity);
   if (!(quantity > 0)) {
     const e = new Error('Quantity must be a positive number.');
@@ -342,7 +342,7 @@ export function analyze(snapshot, input) {
   }
   if (byKey.stressed.headline.costPct > 10) flag('STRESS_FULL_EXIT_UNLIKELY', 'critical', 'In a stressed market a full exit near the displayed price may not be possible.', byKey.stressed.headline.costPct, '>10% stressed cost');
 
-  return {
+  const report = {
     schema: 'liquiditylens.report/v1',
     id: newReportId(),
     createdAt: new Date().toISOString(),
@@ -442,4 +442,57 @@ export function analyze(snapshot, input) {
     disclaimer:
       'Educational risk estimate based on a point-in-time order-book snapshot and stated assumptions. Not investment advice, not a price prediction, and not a guarantee of execution prices.',
   };
+
+  // ---- 7-day price line for the sparkline (hashed with the report) ----
+  const closes = snapshot.closes.filter((c) => c > 0);
+  const step = Math.max(1, Math.ceil(closes.length / 48));
+  const spark = [];
+  for (let i = 0; i < closes.length; i += step) spark.push(r(closes[i]));
+  if (closes.length && spark[spark.length - 1] !== r(closes[closes.length - 1])) spark.push(r(closes[closes.length - 1]));
+  report.market.sparkline = { points: spark, interval: returnsPerDay === 1 ? 'daily' : 'hourly', span: returnsPerDay === 1 ? `${closes.length} sessions` : `${closes.length} hours` };
+
+  // ---- Profit or loss versus what the user paid (optional) ----
+  const buyPrice = Number(input.buyPrice);
+  if (buyPrice > 0) {
+    const costBasis = quantity * buyPrice;
+    const pnlFor = (netProceeds) => ({ pnlAbs: r2(netProceeds - costBasis), pnlPct: r(((netProceeds - costBasis) / costBasis) * 100, 4) });
+    const n = byKey.normal.headline;
+    const paper = displayedValue - costBasis;
+    const real = n.netProceeds - costBasis;
+    // Market price at which selling (with the same % exit cost) just returns what you paid.
+    const keepShare = n.netProceeds / displayedValue;
+    report.position.buyPrice = r(buyPrice);
+    report.pnl = {
+      costBasis: r2(costBasis),
+      paper: { pnlAbs: r2(paper), pnlPct: r((paper / costBasis) * 100, 4) },
+      byScenario: Object.fromEntries(scenarios.map((s) => [s.key, pnlFor(s.headline.netProceeds)])),
+      exitCostAbs: n.costAbs,
+      breakEvenPrice: keepShare > 0 ? r(buyPrice / keepShare) : null,
+      profitTurnsToLoss: paper > 0 && real < 0,
+      lossDeepens: paper < 0,
+    };
+  }
+
+  // ---- Best time to sell: same position, every horizon (normal + stressed cost, price risk) ----
+  if (opts.withCurve !== false) {
+    report.horizonCurve = Object.values(HORIZONS).map((h) => {
+      const alt = h.key === horizon.key ? report : analyze(snapshot, { ...input, horizon: h.key, buyPrice: undefined }, { withCurve: false });
+      const an = alt.scenarios.find((s) => s.key === 'normal');
+      const as = alt.scenarios.find((s) => s.key === 'stressed');
+      return {
+        key: h.key,
+        label: h.key === 'now' ? 'Now' : h.label.replace('Within ', ''),
+        hours: h.hours,
+        normalCostPct: an.headline.costPct,
+        stressedCostPct: as.headline.costPct,
+        priceRisk1SigmaPct: an.priceRisk1Sigma.pct,
+        feasibility: an.horizon ? an.horizon.feasibility : 'FEASIBLE',
+        fallbackToImmediate: Boolean(an.horizon?.fallbackToImmediate),
+      };
+    });
+    const ok = report.horizonCurve.filter((c) => c.feasibility !== 'UNREALISTIC');
+    const cheapest = (ok.length ? ok : report.horizonCurve).reduce((a, b) => (b.normalCostPct < a.normalCostPct - 1e-9 ? b : a));
+    report.horizonCurveCheapest = cheapest.key;
+  }
+  return report;
 }

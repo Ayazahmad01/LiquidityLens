@@ -68,3 +68,24 @@ test('canonical JSON is key-order independent and excludes registration', () => 
   assert.notEqual(hashReport({ ...r, score: { ...r.score, value: r.score.value + 0.01 } }), h1);
   void shuffled;
 });
+
+test('buy price: paper vs real P&L, break-even, profit turning into loss', () => {
+  const r = analyze(demoSnapshot(), { quantity: 1000, horizon: 'now', buyPrice: 9.5 });
+  assert.equal(r.pnl.costBasis, 9500);
+  assert.equal(r.pnl.paper.pnlAbs, 500); // 10,000 on screen vs 9,500 paid
+  assert.equal(r.pnl.byScenario.normal.pnlAbs, -335); // 9,165 received vs 9,500 paid
+  assert.equal(r.pnl.profitTurnsToLoss, true);
+  assert.ok(Math.abs(r.pnl.breakEvenPrice - 9.5 / 0.9165) < 1e-3);
+  const noBuy = analyze(demoSnapshot(), { quantity: 1000, horizon: 'now' });
+  assert.equal(noBuy.pnl, undefined);
+});
+
+test('best time to sell curve covers every horizon and picks a feasible cheapest', () => {
+  const r = analyze(demoSnapshot(), { quantity: 1000, horizon: 'now' });
+  assert.deepEqual(r.horizonCurve.map((c) => c.key), ['now', '1h', '4h', '24h', '7d']);
+  assert.equal(r.horizonCurve[0].normalCostPct, 8.35);
+  assert.equal(r.horizonCurve.find((c) => c.key === '1h').feasibility, 'UNREALISTIC');
+  assert.ok(['24h', '7d'].includes(r.horizonCurveCheapest));
+  assert.ok(r.horizonCurve.find((c) => c.key === '7d').priceRisk1SigmaPct > r.horizonCurve[0].priceRisk1SigmaPct);
+  assert.ok(r.market.sparkline.points.length >= 20 && r.market.sparkline.points.length <= 50);
+});

@@ -30,6 +30,8 @@ Hard rules:
 - Do NOT predict price direction. Do NOT recommend buying, selling or holding. You may explain how exit cost changes with horizon or order size, as the report shows.
 - Be concrete and plain-language. Explain jargon (spread, depth, market impact) in a few words the first time.
 - Mention which scenario assumptions drive the differences.
+- If report.pnl exists, the user told us their buy price: state the paper profit/loss (pnl.paper) and the real profit/loss after exit costs (pnl.byScenario.normal), and the break-even price. Warn clearly if pnl.profitTurnsToLoss is true.
+- If report.horizonCurve exists, mention which horizon is cheapest (horizonCurveCheapest) and that waiting longer adds price risk.
 - If the data source is demo or cached, say so. If asset.depthModel.type is "sqrt-impact", say the order book is modeled from real volume and volatility, not observed.
 
 Return ONLY a JSON object (no markdown fences) with exactly these keys:
@@ -245,7 +247,11 @@ export function ruleBasedExplanation(report) {
   if (position.feeBps === 0) changes.push('Exchange fees are excluded; adding them would lower proceeds slightly.');
   return {
     headline: canExit,
-    summary: `Your ${position.quantity.toLocaleString()} ${asset.base} shows a displayed value of ${money(position.displayedValue, q)}. In normal conditions the modeled proceeds are ${money(n.headline.netProceeds, q)}, a cost of ${money(n.headline.costAbs, q)} (${pct(n.headline.costPct)}) caused by walking down the order book (market impact).`,
+    summary:
+      `Your ${position.quantity.toLocaleString()} ${asset.base} shows a displayed value of ${money(position.displayedValue, q)}. In normal conditions the modeled proceeds are ${money(n.headline.netProceeds, q)}, a cost of ${money(n.headline.costAbs, q)} (${pct(n.headline.costPct)}) caused by walking down the order book (market impact).` +
+      (report.pnl
+        ? ` You paid ${money(report.pnl.costBasis, q)}: on screen that is ${report.pnl.paper.pnlAbs >= 0 ? 'a profit' : 'a loss'} of ${money(Math.abs(report.pnl.paper.pnlAbs), q)}, but after selling it is ${report.pnl.byScenario.normal.pnlAbs >= 0 ? 'a profit' : 'a loss'} of ${money(Math.abs(report.pnl.byScenario.normal.pnlAbs), q)}.`
+        : ''),
     whyThisRating: why,
     keyIndicators: [
       { name: 'Bid–ask spread', value: `${market.spreadBps.toFixed(2)} bps`, meaning: 'The gap between best buy and sell prices; every sale starts this far below mid.' },

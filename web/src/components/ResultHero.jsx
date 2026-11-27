@@ -80,6 +80,14 @@ export default function ResultHero({ report }) {
             <dt>Price impact{position.feeBps ? ' and fees' : ''}</dt>
             <dd className="cost">−{money(n.headline.costAbs, q)} <span>({pct(n.headline.costPct)})</span></dd>
           </div>
+          {report.pnl && (
+            <div>
+              <dt>Your profit or loss if you sell</dt>
+              <dd className={report.pnl.byScenario.normal.pnlAbs >= 0 ? 'tone-keep' : 'tone-stress'}>
+                {report.pnl.byScenario.normal.pnlAbs >= 0 ? '+' : '−'}{money(Math.abs(report.pnl.byScenario.normal.pnlAbs), q)} <span>({pct(report.pnl.byScenario.normal.pnlPct)})</span>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>On a rough market day</dt>
             <dd className="stress">{money(st.headline.netProceeds, q)} <span>(−{pct(st.headline.costPct)})</span></dd>

@@ -1,5 +1,18 @@
 import { money, pct, price } from '../lib/format.js';
 
+function Sparkline({ points, up }) {
+  if (!points || points.length < 2) return null;
+  const W = 120; const H = 34;
+  const lo = Math.min(...points); const hi = Math.max(...points); const span = hi - lo || 1;
+  const pts = points.map((p, i) => `${((i / (points.length - 1)) * W).toFixed(1)},${(H - 3 - ((p - lo) / span) * (H - 6)).toFixed(1)}`).join(' ');
+  return (
+    <svg className={`spark ${up ? 'up' : 'down'}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <polygon points={`0,${H} ${pts} ${W},${H}`} className="spark-area" />
+      <polyline points={pts} className="spark-line" />
+    </svg>
+  );
+}
+
 export default function MarketStrip({ report }) {
   const { market: m, asset } = report;
   const q = asset.quote;
@@ -16,8 +29,17 @@ export default function MarketStrip({ report }) {
       ? ['Market', dm.marketLikelyClosed ? 'Closed' : 'Open', dm.marketLikelyClosed ? 'Using last available quote' : 'Live quote']
       : ['Visible bid book', money(m.depth.visibleTotal, q, { compact: true }), `${m.depth.levels} levels, ${pct(m.depth.visibleRangePct, 1)} deep`],
   ];
+  const sp = m.sparkline?.points;
+  const spUp = sp && sp.length > 1 ? sp[sp.length - 1] >= sp[0] : true;
   return (
     <section className="market-strip" aria-label="Asset overview">
+      {sp && (
+        <div className="metric metric-spark">
+          <span className="metric-label">Price, last {m.sparkline.interval === 'daily' ? `${m.sparkline.span}` : '7 days'}</span>
+          <Sparkline points={sp} up={spUp} />
+          <span className={`metric-sub ${spUp ? 'tone-keep' : 'tone-stress'}`}>{spUp ? 'Up' : 'Down'} {pct(Math.abs((sp[sp.length - 1] / sp[0] - 1) * 100), 1)}</span>
+        </div>
+      )}
       {items.map(([label, value, sub]) => (
         <div key={label} className="metric">
           <span className="metric-label">{label}</span>

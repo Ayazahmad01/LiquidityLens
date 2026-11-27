@@ -12,6 +12,10 @@ import ReportPanel from './components/ReportPanel.jsx';
 import CompareForm from './components/CompareForm.jsx';
 import CompareResults from './components/CompareResults.jsx';
 import CandleBackdrop from './components/CandleBackdrop.jsx';
+import Splash from './components/Splash.jsx';
+import PnlCard from './components/PnlCard.jsx';
+import ScenarioChart from './components/ScenarioChart.jsx';
+import BestTimeChart from './components/BestTimeChart.jsx';
 
 const STEPS = [
   'Choose an asset',
@@ -78,6 +82,7 @@ export default function App() {
   const [comparing, setComparing] = useState(false);
   const [preset, setPreset] = useState(null);
   const [theme, toggleTheme] = useTheme();
+  const [lastInput, setLastInput] = useState(null);
 
   useEffect(() => {
     api.config().then(setConfig).catch((e) => setBootError(e.message));
@@ -96,6 +101,7 @@ export default function App() {
   }
 
   async function analyze(input) {
+    setLastInput(input);
     setBusy(true);
     setError('');
     try {
@@ -141,6 +147,7 @@ export default function App() {
 
   return (
     <>
+    <Splash />
     <CandleBackdrop />
     <div className="app">
       <header className="top">
@@ -203,7 +210,16 @@ export default function App() {
           ) : (
             <>
               <ResultHero report={report} />
+              <PnlCard report={report} />
               <MarketStrip report={report} />
+
+              <div className="two-col charts-row">
+                <BestTimeChart
+                  report={report}
+                  onPick={(h) => lastInput && h !== report.position.horizon.key && !busy && analyze({ ...lastInput, horizon: h })}
+                />
+                <ScenarioChart report={report} selected={scenario} onSelect={setScenario} />
+              </div>
 
               <section className="ladder-wrap" aria-labelledby="ladder-h">
                 <div className="panel-head">
@@ -213,13 +229,10 @@ export default function App() {
                 <ExitLadder report={report} scenarioKey={scenario} />
               </section>
 
-              <section aria-labelledby="sc-h">
-                <div className="panel-head">
-                  <h2 id="sc-h">If markets turn rough</h2>
-                  <span className="provider">{report.position.horizon.label}</span>
-                </div>
+              <details className="method scenario-details">
+                <summary>Scenario details and assumptions</summary>
                 <Scenarios report={report} selected={scenario} onSelect={setScenario} />
-              </section>
+              </details>
 
               <div className="two-col">
                 <ScorePanel report={report} />

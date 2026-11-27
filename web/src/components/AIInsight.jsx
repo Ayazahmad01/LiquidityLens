@@ -59,12 +59,16 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
         <>
           {e.fallbackReason && <p className="hint">The AI call failed ({e.fallbackReason}), so the rule-based explainer wrote this instead.</p>}
           <p className="ai-headline">{e.content.headline}</p>
-          <p>{e.content.summary}</p>
           <Grounding g={e.grounding} />
 
-          <h3>Why this rating</h3>
-          <ul>{e.content.whyThisRating.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <ul className="takeaways">
+            {e.content.whyThisRating.slice(0, 3).map((t, i) => (
+              <li key={i}><span className="tk-n" aria-hidden="true">{i + 1}</span><span>{t}</span></li>
+            ))}
+          </ul>
 
+          <details className="read-more">
+            <summary>Read the full explanation</summary>
           <h3>Indicators that matter</h3>
           <dl className="indicators">
             {e.content.keyIndicators.map((k, i) => (
@@ -75,6 +79,8 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
             ))}
           </dl>
 
+          <h3>Summary</h3>
+          <p>{e.content.summary}</p>
           <h3>Across scenarios</h3>
           <p>{e.content.scenarioComparison}</p>
 
@@ -83,6 +89,7 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
 
           <h3>Limits of this estimate</h3>
           <ul className="caveats">{e.content.caveats.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          </details>
 
           <div className="qa">
             <h3>Ask us anything about this report</h3>

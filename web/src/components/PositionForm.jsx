@@ -8,6 +8,7 @@ export default function PositionForm({ config, onAnalyze, busy, preset }) {
   const [unit, setUnit] = useState('units'); // 'units' | 'usd'
   const [horizon, setHorizon] = useState('now');
   const [feeBps, setFeeBps] = useState('0');
+  const [buyPrice, setBuyPrice] = useState('');
 
   useEffect(() => {
     if (!preset) return;
@@ -31,6 +32,7 @@ export default function PositionForm({ config, onAnalyze, busy, preset }) {
       ...(unit === 'usd' ? { valueUsd: n } : { quantity: n }),
       horizon,
       feeBps: Number(feeBps) || 0,
+      ...(Number(buyPrice) > 0 ? { buyPrice: Number(buyPrice) } : {}),
     });
   }
 
@@ -58,6 +60,15 @@ export default function PositionForm({ config, onAnalyze, busy, preset }) {
         </div>
         {unit === 'usd' && <small>We convert this at today’s price.</small>}
       </div>
+
+      <label className="field">
+        <span>What did you pay per {unitWord === 'Shares' ? 'share' : unitWord === 'Tokens' ? 'token' : unitWord.toLowerCase().replace(/s$/, '')}? <em className="optional">optional</em></span>
+        <div className="prefix-input">
+          <span aria-hidden="true">$</span>
+          <input type="number" min="0" step="any" inputMode="decimal" value={buyPrice} onChange={(e) => setBuyPrice(e.target.value)} placeholder="e.g. 9.50" />
+        </div>
+        <small>Add it to see your real profit or loss after selling.</small>
+      </label>
 
       <fieldset className="field">
         <legend>When would you need the money?</legend>
