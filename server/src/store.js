@@ -1,10 +1,9 @@
 // Off-chain report storage (JSON files). Full financial data and holdings stay here — never on-chain.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { DATA_ROOT } from './env.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIR = path.resolve(__dirname, '../data/reports');
+const DIR = path.join(DATA_ROOT, 'reports');
 fs.mkdirSync(DIR, { recursive: true });
 
 const ID_RE = /^LL-\d{8}-[A-Z0-9]{6}$/;
@@ -15,6 +14,7 @@ export function isValidId(id) {
 }
 
 export function saveReport(report) {
+  fs.mkdirSync(DIR, { recursive: true }); // /tmp can be cleared between serverless invocations
   fs.writeFileSync(file(report.id), JSON.stringify(report, null, 2));
   return report;
 }
@@ -25,6 +25,7 @@ export function loadReport(id) {
 }
 
 export function listReports(limit = 50) {
+  if (!fs.existsSync(DIR)) return [];
   return fs
     .readdirSync(DIR)
     .filter((f) => f.endsWith('.json'))

@@ -69,7 +69,7 @@ export default function ReportPanel({ report, fingerprint, explanationReady, onR
     run('register', async () => {
       setResult(null);
       const receipt = await registerOnChain({ reportId: report.id, reportHash: fingerprint.reportHash, metadata: fingerprint.metadata });
-      const saved = await api.saveRegistration(report.id, receipt);
+      const saved = await api.saveRegistration(report.id, receipt, report);
       onRegistered(saved);
       setMsg('Registered. The fingerprint is now on Avalanche.');
     });

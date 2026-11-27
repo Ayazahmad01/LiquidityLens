@@ -24,6 +24,21 @@ const wrap = (fn) => (req, res) =>
     res.status(status).json({ error: err.message || 'Server error' });
   });
 
+/**
+ * Find a report by ID. On serverless hosts (Vercel) each request may land on a fresh instance with
+ * an empty /tmp, so the browser also sends the report it holds; we accept it if the ID matches.
+ */
+function findReport(req) {
+  const stored = loadReport(req.params.id);
+  if (stored) return stored;
+  const sent = req.body?.report;
+  if (sent && sent.id === req.params.id && sent.schema === 'liquiditylens.report/v1' && sent.asset && sent.scenarios) {
+    saveReport(sent);
+    return sent;
+  }
+  return null;
+}
+
 /** Report + its fingerprint info, as sent to the UI. */
 function withFingerprint(report) {
   return {
@@ -123,7 +138,7 @@ app.post('/api/compare', wrap(async (req, res) => {
 
 // Step 6: AI explanation (Agent 3). Locked once the report is registered on-chain.
 app.post('/api/reports/:id/explain', wrap(async (req, res) => {
-  const report = loadReport(req.params.id);
+  const report = findReport(req);
   if (!report) return res.status(404).json({ error: 'Report not found' });
   if (report.registration) return res.status(409).json({ error: 'Report is already registered on-chain and cannot be changed.' });
   report.explanation = await explain(report);
@@ -133,7 +148,7 @@ app.post('/api/reports/:id/explain', wrap(async (req, res) => {
 
 // Grounded Q&A (does not modify the report)
 app.post('/api/reports/:id/ask', wrap(async (req, res) => {
-  const report = loadReport(req.params.id);
+  const report = findReport(req);
   if (!report) return res.status(404).json({ error: 'Report not found' });
   res.json(await ask(report, req.body?.question, req.body?.history));
 }));
@@ -148,7 +163,7 @@ app.get('/api/reports/:id', (req, res) => {
 
 // Step 7: record the on-chain receipt (outside the hash). The browser verifies against the chain itself.
 app.post('/api/reports/:id/registration', wrap(async (req, res) => {
-  const report = loadReport(req.params.id);
+  const report = findReport(req);
   if (!report) return res.status(404).json({ error: 'Report not found' });
   const { txHash, chainId, contractAddress, reportHash, submitter, blockNumber } = req.body || {};
   if (!/^0x[0-9a-fA-F]{64}$/.test(String(txHash))) return res.status(400).json({ error: 'Invalid txHash' });
@@ -178,7 +193,7 @@ if (fs.existsSync(webDist)) {
 export default app;
 
 const PORT = Number(process.env.PORT || 8787);
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   app.listen(PORT, () => {
     const ai = aiStatus();
     console.log(`LiquidityLens API on http://localhost:${PORT}  |  AI: ${ai.provider} (${ai.model})`);

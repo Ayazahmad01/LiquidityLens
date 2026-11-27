@@ -28,7 +28,7 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
     const next = [...history, { role: 'user', content: qText }];
     setHistory(next);
     try {
-      const res = await api.ask(report.id, qText, history);
+      const res = await api.ask(report.id, qText, history, report);
       setHistory([...next, { role: 'assistant', content: res.answer, grounding: res.grounding }]);
     } catch (err) {
       setHistory([...next, { role: 'assistant', content: `Could not answer: ${err.message}`, error: true }]);

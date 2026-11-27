@@ -96,6 +96,18 @@ Production-style single server: `npm run build && npm start` → everything on h
 
 ---
 
+## Part 3 — Go live on Vercel (free, no card)
+
+The repo is Vercel-ready: `vercel.json` builds the website into `web/dist` (served from Vercel's CDN), and `api/index.js` runs the Express API as one serverless function in Frankfurt (`fra1`, so Binance doesn't block it). Every `/api/*` request is rewritten to that function.
+
+1. vercel.com → **Sign up with GitHub** → **Add New → Project** → import **LiquidityLens**.
+2. Framework preset **Other**. Leave Root Directory, Build and Output on the defaults, because `vercel.json` sets them.
+3. **Environment Variables** (these are needed at build time):
+   `VITE_REGISTRY_ADDRESS`, `VITE_CHAIN_ID=43113`, `VITE_RPC_URL=https://api.avax-test.network/ext/bc/C/rpc`, `VITE_EXPLORER_URL=https://testnet.snowtrace.io`. Optional: an AI key (`OPENAI_API_KEY` + `OPENAI_BASE_URL` + `AI_MODEL` for Groq, or `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`) and Alpaca keys.
+4. **Deploy**. Every later `git push` to `main` redeploys automatically, and the link stays the same.
+
+Serverless notes: storage lives in `/tmp` and is not shared between instances. The browser therefore sends the report back with explain/ask/registration requests, and the server accepts it when the ID matches. On-chain records are permanent, so **Verify a saved file** always works. "Look up by ID" only finds reports on the same warm instance.
+
 ## Demo script (≈3 minutes)
 
 1. **Hook:** "The screen says $10,000. What do you actually get?" Pick **ABC Token (demo data)**, 1,000, *Right now* → **Analyze**.

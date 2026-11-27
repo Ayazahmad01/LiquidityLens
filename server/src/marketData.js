@@ -5,11 +5,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { DATA_ROOT } from './env.js';
 import { fetchStockSnapshot, fetchFuturesSnapshot, FUTURES } from './stockData.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CACHE_DIR = path.resolve(__dirname, '../data/cache');
+const CACHE_DIR = path.join(DATA_ROOT, 'cache');
 fs.mkdirSync(CACHE_DIR, { recursive: true });
 
 // data-api.binance.vision is Binance's public market-data mirror (works where api.binance.com is geo-restricted).
@@ -229,7 +228,12 @@ export async function getSnapshot(rawSymbol, rawClass) {
         : assetClass === 'stock'
           ? await fetchStockSnapshot(symbol)
           : await fetchBinanceSnapshot(symbol);
-    fs.writeFileSync(file, JSON.stringify(snap));
+    try {
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(snap));
+    } catch {
+      /* cache is best-effort */
+    }
     return snap;
   } catch (err) {
     if (err.status === 400 || err.status === 404 || err.status === 422) {

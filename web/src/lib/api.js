@@ -18,9 +18,9 @@ export const api = {
   health: () => req('/api/health'),
   analyze: (input) => req('/api/analyze', { method: 'POST', body: JSON.stringify(input) }),
   compare: (input) => req('/api/compare', { method: 'POST', body: JSON.stringify(input) }),
-  explain: (id) => req(`/api/reports/${id}/explain`, { method: 'POST', body: '{}' }),
-  ask: (id, question, history) => req(`/api/reports/${id}/ask`, { method: 'POST', body: JSON.stringify({ question, history }) }),
+  explain: (id, report) => req(`/api/reports/${id}/explain`, { method: 'POST', body: JSON.stringify({ report }) }),
+  ask: (id, question, history, report) => req(`/api/reports/${id}/ask`, { method: 'POST', body: JSON.stringify({ question, history, report }) }),
   report: (id) => req(`/api/reports/${encodeURIComponent(id)}`),
   reports: () => req('/api/reports'),
-  saveRegistration: (id, data) => req(`/api/reports/${id}/registration`, { method: 'POST', body: JSON.stringify(data) }),
+  saveRegistration: (id, data, report) => req(`/api/reports/${id}/registration`, { method: 'POST', body: JSON.stringify({ ...data, report }) }),
 };

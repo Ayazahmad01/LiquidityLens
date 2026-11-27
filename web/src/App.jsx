@@ -83,11 +83,11 @@ export default function App() {
     api.config().then(setConfig).catch((e) => setBootError(e.message));
   }, []);
 
-  async function explain(id) {
+  async function explain(report) {
     setExplaining(true);
     setExplainError('');
     try {
-      setData(await api.explain(id));
+      setData(await api.explain(report.id, report));
     } catch (e) {
       setExplainError(e.message);
     } finally {
@@ -105,7 +105,7 @@ export default function App() {
       if (window.matchMedia('(max-width: 880px)').matches) {
         requestAnimationFrame(() => document.querySelector('.main')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
       }
-      explain(res.report.id);
+      explain(res.report);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -223,7 +223,7 @@ export default function App() {
 
               <div className="two-col">
                 <ScorePanel report={report} />
-                <AIInsight report={report} loading={explaining} error={explainError} onRetry={() => explain(report.id)} locked={!!report.registration} />
+                <AIInsight report={report} loading={explaining} error={explainError} onRetry={() => explain(report)} locked={!!report.registration} />
               </div>
 
               <ReportPanel
