@@ -11,10 +11,15 @@ import { explain, ask, aiStatus } from './explainer.js';
 import { saveReport, loadReport, listReports } from './store.js';
 import { hashReport, reportIdToBytes32 } from './hash.js';
 import { onChainMetadata } from '../../shared/canonical.js';
+import { runAssistant } from './assistant.js';
+import { scanPortfolio, analyzePortfolio, summarizePortfolio } from './portfolio.js';
+import { marketNews } from './news.js';
+import { geminiLive } from './gemini.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(cors());
+app.use('/api/portfolio/scan', express.json({ limit: '8mb' })); // screenshots
 app.use(express.json({ limit: '2mb' }));
 
 const wrap = (fn) => (req, res) =>
@@ -65,7 +70,13 @@ app.get('/api/health', (req, res) => {
 });
 
 app.get('/api/config', (req, res) => {
-  res.json({ assets: SUPPORTED_ASSETS, horizons: Object.values(HORIZONS), scenarios: SCENARIOS, ai: aiStatus() });
+  res.json({
+    assets: SUPPORTED_ASSETS,
+    horizons: Object.values(HORIZONS),
+    scenarios: SCENARIOS,
+    ai: aiStatus(),
+    gemini: { live: geminiLive(), features: ['assistant', 'vision', 'search-grounding', 'urdu'] },
+  });
 });
 
 // Step 3: collect indicators
@@ -141,7 +152,7 @@ app.post('/api/reports/:id/explain', wrap(async (req, res) => {
   const report = findReport(req);
   if (!report) return res.status(404).json({ error: 'Report not found' });
   if (report.registration) return res.status(409).json({ error: 'Report is already registered on-chain and cannot be changed.' });
-  report.explanation = await explain(report);
+  report.explanation = await explain(report, { lang: req.body?.lang });
   saveReport(report);
   res.json(withFingerprint(report));
 }));
@@ -150,7 +161,29 @@ app.post('/api/reports/:id/explain', wrap(async (req, res) => {
 app.post('/api/reports/:id/ask', wrap(async (req, res) => {
   const report = findReport(req);
   if (!report) return res.status(404).json({ error: 'Report not found' });
-  res.json(await ask(report, req.body?.question, req.body?.history));
+  res.json(await ask(report, req.body?.question, req.body?.history, req.body?.lang));
+}));
+
+// Gemini: talk to it. Natural language → a structured analyze/compare request.
+app.post('/api/assistant', wrap(async (req, res) => {
+  res.json(await runAssistant(req.body?.message, req.body?.history, req.body?.lang));
+}));
+
+// Gemini Vision: screenshot of a broker/exchange app → holdings.
+app.post('/api/portfolio/scan', wrap(async (req, res) => {
+  res.json(await scanPortfolio(req.body?.image, req.body?.mimeType));
+}));
+
+// Whole portfolio through the exit engine, plus a short Gemini summary.
+app.post('/api/portfolio/analyze', wrap(async (req, res) => {
+  const p = await analyzePortfolio(req.body?.holdings, req.body?.horizon);
+  p.summary = await summarizePortfolio(p, req.body?.lang);
+  res.json(p);
+}));
+
+// Gemini + Google Search grounding: why is this asset moving today?
+app.get('/api/news/:symbol', wrap(async (req, res) => {
+  res.json(await marketNews(req.params.symbol, req.query.lang));
 }));
 
 app.get('/api/reports', (req, res) => res.json(listReports()));

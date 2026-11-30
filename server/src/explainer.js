@@ -4,6 +4,8 @@
 // If no key is configured or the call fails, a rule-based explainer produces the same structure,
 // so the demo never breaks. A grounding check traces every number the AI writes back to the report.
 
+import { generate, textOf } from './gemini.js';
+
 const PROVIDER = (process.env.AI_PROVIDER || autoProvider()).toLowerCase();
 
 function autoProvider() {
@@ -60,7 +62,7 @@ function compactReport(report) {
 // Busy (429) or server errors (5xx) are retried, then other models are tried, so a demo never
 // depends on one model being free at that moment. Override the backups with AI_FALLBACK_MODELS.
 const FALLBACKS = {
-  gemini: ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'],
+  gemini: ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
   openai: [],
   anthropic: [],
 };
@@ -96,15 +98,16 @@ async function callOnce(model, system, user, { json, maxTokens }) {
       }),
     });
   } else if (PROVIDER === 'gemini') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${process.env.GEMINI_API_KEY}`;
+    const base = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
+    const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
     res = await fetch(url, {
       method: 'POST',
       signal: timeout,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { maxOutputTokens: maxTokens, ...(json ? { responseMimeType: 'application/json' } : {}) },
+        generationConfig: { maxOutputTokens: Math.max(maxTokens * 3, 4000), ...(json ? { responseMimeType: 'application/json' } : {}) },
       }),
     });
   } else {
@@ -125,6 +128,18 @@ async function callOnce(model, system, user, { json, maxTokens }) {
 
 let lastModelUsed = null;
 async function callModel(system, user, { json = false, maxTokens = 1200 } = {}) {
+  if (PROVIDER === 'gemini') {
+    // Shared Gemini client: several keys, quota-aware model fallback.
+    const { response, model } = await generate({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { maxOutputTokens: Math.max(maxTokens * 3, 4000), ...(json ? { responseMimeType: 'application/json' } : {}) },
+    }, { lite: !json });
+    const text = textOf(response);
+    if (!text) throw Object.assign(new Error(`gemini returned no text (${model})`), { status: 502 });
+    lastModelUsed = model;
+    return text;
+  }
   let lastErr;
   for (const model of modelChain()) {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -185,6 +200,12 @@ function collectNumbers(obj, out = []) {
  * constants (e.g. 24, 7, 15, 100, the scenario multipliers) are treated as structural, not data.
  */
 export function groundingCheck(explanationText, report) {
+  // Urdu/Arabic digits and separators → Western, so Urdu answers are checked the same way.
+  explanationText = String(explanationText)
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/\u066B/g, '.')
+    .replace(/\u066C/g, ',');
   const reportNums = collectNumbers(compactReport(report));
   const derived = new Set();
   for (const n of reportNums) {
@@ -304,7 +325,10 @@ export function ruleBasedExplanation(report) {
 
 // ---------- public API ----------
 
-export async function explain(report) {
+const URDU_RULE = `\nLANGUAGE: Write every text value in Urdu (Urdu script, simple everyday words, not Roman Urdu). Keep JSON keys in English. Write all numbers with Western digits (0-9) exactly as in the report, keep $ and % signs, and keep tickers (BTC, TSLA) in English letters.`;
+
+export async function explain(report, { lang = 'en' } = {}) {
+  lang = lang === 'ur' ? 'ur' : 'en';
   const status = aiStatus();
   let explanation;
   let provider = status.provider;
@@ -313,7 +337,7 @@ export async function explain(report) {
 
   if (status.live) {
     try {
-      const text = await callModel(SYSTEM_EXPLAIN, `Risk report JSON:\n${JSON.stringify(compactReport(report))}`, { json: true, maxTokens: 1500 });
+      const text = await callModel(SYSTEM_EXPLAIN + (lang === 'ur' ? URDU_RULE : ''), `Risk report JSON:\n${JSON.stringify(compactReport(report))}`, { json: true, maxTokens: 1500 });
       const parsed = extractJson(text);
       const missing = REQUIRED_KEYS.filter((k) => !(k in parsed));
       if (missing.length) throw new Error(`Model response missing keys: ${missing.join(', ')}`);
@@ -327,6 +351,7 @@ export async function explain(report) {
     explanation = ruleBasedExplanation(report);
     provider = 'rule-based';
     model = 'liquiditylens-template-v1';
+    if (lang === 'ur') fallbackReason = fallbackReason || 'Urdu needs the AI explainer; showing the English rule-based explanation.';
   }
   const grounding = groundingCheck(explanationToText(explanation), report);
   return {
@@ -334,13 +359,14 @@ export async function explain(report) {
     provider,
     model,
     generatedAt: new Date().toISOString(),
+    lang: provider === 'rule-based' ? 'en' : lang,
     ...(fallbackReason ? { fallbackReason: fallbackReason.slice(0, 300) } : {}),
     grounding,
     content: explanation,
   };
 }
 
-export async function ask(report, question, history = []) {
+export async function ask(report, question, history = [], lang = 'en') {
   const q = String(question || '').slice(0, 1000).trim();
   if (!q) {
     const e = new Error('Question is empty.');
@@ -361,6 +387,6 @@ export async function ask(report, question, history = []) {
     .map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${String(h.content).slice(0, 800)}`)
     .join('\n');
   const user = `Risk report JSON:\n${JSON.stringify(compactReport(report))}\n\n${convo ? `Conversation so far:\n${convo}\n\n` : ''}Question: ${q}`;
-  const answer = (await callModel(SYSTEM_ASK, user, { maxTokens: 500 })).trim();
+  const answer = (await callModel(SYSTEM_ASK + (lang === 'ur' ? '\nAnswer in Urdu (Urdu script). Keep numbers in Western digits exactly as in the report.' : '\nIf the question is in Urdu or Roman Urdu, answer in the same language.'), user, { maxTokens: 500 })).trim();
   return { provider: status.provider, model: lastModelUsed || status.model, answer, grounding: groundingCheck(answer, report) };
 }

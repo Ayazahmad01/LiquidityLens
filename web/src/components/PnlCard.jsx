@@ -1,4 +1,5 @@
-import { money, pct, price } from '../lib/format.js';
+import { money, pct, price, lossMoney } from '../lib/format.js';
+import { tr } from '../lib/i18n.js';
 
 // Waterfall: what you paid → value on screen → minus exit cost → what you'd receive.
 export default function PnlCard({ report }) {
@@ -25,38 +26,38 @@ export default function PnlCard({ report }) {
   const bw = colW * 0.56;
   const cx = (i) => P.l + colW * i + colW / 2;
   const cols = [
-    { label: 'You paid', top: paid, bottom: yMin, cls: 'wf-paid', text: money(paid, q) },
-    { label: 'On screen', top: screen, bottom: yMin, cls: 'wf-screen', text: money(screen, q) },
-    { label: 'Exit cost', top: screen, bottom: receive, cls: 'wf-cost', text: `−${money(n.costAbs, q)}` },
-    { label: 'You receive', top: receive, bottom: yMin, cls: up(real.pnlAbs) ? 'wf-gain' : 'wf-loss', text: money(receive, q) },
+    { label: tr('You paid'), top: paid, bottom: yMin, cls: 'wf-paid', text: money(paid, q) },
+    { label: tr('On screen'), top: screen, bottom: yMin, cls: 'wf-screen', text: money(screen, q) },
+    { label: tr('Exit cost'), top: screen, bottom: receive, cls: 'wf-cost', text: lossMoney(n.costAbs, q) },
+    { label: tr('You receive'), top: receive, bottom: yMin, cls: up(real.pnlAbs) ? 'wf-gain' : 'wf-loss', text: money(receive, q) },
   ];
 
   return (
     <section className="pnl-card" aria-labelledby="pnl-h">
       <div className="panel-head">
-        <h2 id="pnl-h">Your profit or loss</h2>
-        <span className="provider">Bought at {price(position.buyPrice, q)}</span>
+        <h2 id="pnl-h">{tr('Your profit or loss')}</h2>
+        <span className="provider">{tr('Bought at {p}', { p: price(position.buyPrice, q) })}</span>
       </div>
 
       <div className="pnl-flow">
         <div className={`pnl-pill ${up(pnl.paper.pnlAbs) ? 'gain' : 'loss'}`}>
-          <span>On screen</span>
+          <span>{tr('On screen')}</span>
           <strong>{up(pnl.paper.pnlAbs) ? '+' : '−'}{money(Math.abs(pnl.paper.pnlAbs), q)}</strong>
           <em>{up(pnl.paper.pnlAbs) ? '+' : ''}{pct(pnl.paper.pnlPct)}</em>
         </div>
         <svg className="pnl-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <div className={`pnl-pill big ${up(real.pnlAbs) ? 'gain' : 'loss'}`}>
-          <span>If you sell now</span>
+          <span>{tr('If you sell now')}</span>
           <strong>{up(real.pnlAbs) ? '+' : '−'}{money(Math.abs(real.pnlAbs), q)}</strong>
           <em>{up(real.pnlAbs) ? '+' : ''}{pct(real.pnlPct)}</em>
         </div>
       </div>
 
-      {pnl.profitTurnsToLoss && <p className="pnl-alert">Selling now would turn your profit into a loss.</p>}
+      {pnl.profitTurnsToLoss && <p className="pnl-alert">{tr('Selling now would turn your profit into a loss.')}</p>}
 
       <svg className="waterfall" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Paid ${money(paid, q)}, worth ${money(screen, q)} on screen, ${money(n.costAbs, q)} exit cost, receive ${money(receive, q)}`}>
         <line x1={P.l} x2={W - P.r} y1={y(paid)} y2={y(paid)} className="wf-breakeven" />
-        <text x={W - P.r} y={y(paid) - 6} textAnchor="end" className="wf-note">What you paid</text>
+        <text x={W - P.r} y={y(paid) - 6} textAnchor="end" className="wf-note">{tr('What you paid')}</text>
         {cols.map((c, i) => (
           <g key={c.label}>
             <rect x={cx(i) - bw / 2} y={y(c.top)} width={bw} height={Math.max(2, y(c.bottom) - y(c.top))} rx="6" className={c.cls} />
@@ -68,9 +69,9 @@ export default function PnlCard({ report }) {
       </svg>
 
       <dl className="pnl-facts">
-        <div><dt>Break-even market price</dt><dd>{price(pnl.breakEvenPrice, q)}</dd></div>
-        <div><dt>Price now</dt><dd>{price(position.displayedPrice, q)}</dd></div>
-        <div><dt>On a rough day</dt><dd className={up(pnl.byScenario.stressed.pnlAbs) ? 'tone-keep' : 'tone-stress'}>{up(pnl.byScenario.stressed.pnlAbs) ? '+' : '−'}{money(Math.abs(pnl.byScenario.stressed.pnlAbs), q)}</dd></div>
+        <div><dt>{tr('Break-even market price')}</dt><dd>{price(pnl.breakEvenPrice, q)}</dd></div>
+        <div><dt>{tr('Price now')}</dt><dd>{price(position.displayedPrice, q)}</dd></div>
+        <div><dt>{tr('On a rough day')}</dt><dd className={up(pnl.byScenario.stressed.pnlAbs) ? 'tone-keep' : 'tone-stress'}>{up(pnl.byScenario.stressed.pnlAbs) ? '+' : '−'}{money(Math.abs(pnl.byScenario.stressed.pnlAbs), q)}</dd></div>
       </dl>
     </section>
   );

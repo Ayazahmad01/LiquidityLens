@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../lib/api.js';
+import { t, dirOf } from '../lib/i18n.js';
 
 function Grounding({ g }) {
   if (!g) return null;
@@ -13,11 +14,14 @@ function Grounding({ g }) {
   );
 }
 
-export default function AIInsight({ report, loading, error, onRetry, locked }) {
+export default function AIInsight({ report, loading, error, onRetry, locked, lang = 'en' }) {
+  const L = t(lang);
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState([]);
   const [asking, setAsking] = useState(false);
   const e = report.explanation;
+  const eLang = e?.lang || 'en';
+  const E = t(eLang);
 
   async function ask(ev) {
     ev.preventDefault();
@@ -28,7 +32,7 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
     const next = [...history, { role: 'user', content: qText }];
     setHistory(next);
     try {
-      const res = await api.ask(report.id, qText, history, report);
+      const res = await api.ask(report.id, qText, history, report, lang);
       setHistory([...next, { role: 'assistant', content: res.answer, grounding: res.grounding }]);
     } catch (err) {
       setHistory([...next, { role: 'assistant', content: `Could not answer: ${err.message}`, error: true }]);
@@ -40,15 +44,15 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
   return (
     <section className="ai-panel" aria-labelledby="ai-h" aria-busy={loading}>
       <div className="panel-head">
-        <h2 id="ai-h">In plain words</h2>
+        <h2 id="ai-h" dir={dirOf(lang)}>{L.aiTitle}</h2>
         {e && (
           <span className="provider">
-            {e.provider === 'rule-based' ? 'Rule-based explainer' : `AI explainer: ${e.model}`}
+            {e.provider === 'rule-based' ? 'Rule-based explainer' : `${e.provider === 'gemini' ? 'Gemini' : 'AI'} · ${e.model}`}
           </span>
         )}
       </div>
 
-      {loading && <p className="loading-line">The explainer is reading the report…</p>}
+      {loading && <p className="loading-line" dir={dirOf(lang)}>{L.aiReading}</p>}
       {error && (
         <p className="error-line">
           {error} {!locked && <button className="link" onClick={onRetry}>Try again</button>}
@@ -56,10 +60,10 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
       )}
 
       {e && (
-        <>
+        <div dir={dirOf(eLang)} lang={eLang} className={eLang === 'ur' ? 'urdu' : ''}>
           {e.fallbackReason && <p className="hint">The AI call failed ({e.fallbackReason}), so the rule-based explainer wrote this instead.</p>}
           <p className="ai-headline">{e.content.headline}</p>
-          <Grounding g={e.grounding} />
+          <span dir="ltr"><Grounding g={e.grounding} /></span>
 
           <ul className="takeaways">
             {e.content.whyThisRating.slice(0, 3).map((t, i) => (
@@ -68,8 +72,8 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
           </ul>
 
           <details className="read-more">
-            <summary>Read the full explanation</summary>
-          <h3>Indicators that matter</h3>
+            <summary>{E.aiFull}</summary>
+          <h3>{E.aiIndicators}</h3>
           <dl className="indicators">
             {e.content.keyIndicators.map((k, i) => (
               <div key={i}>
@@ -79,20 +83,20 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
             ))}
           </dl>
 
-          <h3>Summary</h3>
+          <h3>{E.aiSummary}</h3>
           <p>{e.content.summary}</p>
-          <h3>Across scenarios</h3>
+          <h3>{E.aiScenarios}</h3>
           <p>{e.content.scenarioComparison}</p>
 
-          <h3>What would change the outcome</h3>
+          <h3>{E.aiChanges}</h3>
           <ul>{e.content.whatChangesTheOutcome.map((t, i) => <li key={i}>{t}</li>)}</ul>
 
-          <h3>Limits of this estimate</h3>
+          <h3>{E.aiLimits}</h3>
           <ul className="caveats">{e.content.caveats.map((t, i) => <li key={i}>{t}</li>)}</ul>
           </details>
 
-          <div className="qa">
-            <h3>Ask us anything about this report</h3>
+          <div className="qa" dir={dirOf(lang)} lang={lang}>
+            <h3>{L.aiAsk}</h3>
             {history.length > 0 && (
               <ol className="qa-log">
                 {history.map((h, i) => (
@@ -107,15 +111,15 @@ export default function AIInsight({ report, loading, error, onRetry, locked }) {
               <input
                 value={question}
                 onChange={(ev) => setQuestion(ev.target.value)}
-                placeholder="Why is the stressed exit so much worse?"
+                placeholder={L.aiAskPh}
                 aria-label="Question about this report"
                 maxLength={1000}
               />
-              <button type="submit" disabled={asking || !question.trim()}>{asking ? 'Answering…' : 'Ask'}</button>
+              <button type="submit" disabled={asking || !question.trim()}>{asking ? L.aiAnswering : L.aiAskBtn}</button>
             </form>
-            <small>Answers use only the numbers in this report. Asking does not change the report or its fingerprint.</small>
+            <small>{L.aiAskNote}</small>
           </div>
-        </>
+        </div>
       )}
     </section>
   );

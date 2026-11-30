@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tr } from '../lib/i18n.js';
 
 const DEFAULT = ['TSLA', 'NVDA', 'GOLD', 'WTI', 'BTCUSDT', 'JOEUSDT'];
 
@@ -32,11 +33,11 @@ export default function CompareForm({ config, onCompare, busy }) {
 
   return (
     <form className="position-form" onSubmit={submit}>
-      <h2>Which would be easiest to sell?</h2>
-      <p className="hint">We sell the same dollar amount of each and rank them.</p>
+      <h2>{tr('Which would be easiest to sell?')}</h2>
+      <p className="hint">{tr('We sell the same dollar amount of each and rank them.')}</p>
 
       <label className="field">
-        <span>Amount to sell (USD)</span>
+        <span>{tr('Amount to sell (USD)')}</span>
         <input type="number" min="1" step="any" value={valueUsd} onChange={(e) => setValueUsd(e.target.value)} required />
       </label>
 
@@ -72,24 +73,24 @@ export default function CompareForm({ config, onCompare, busy }) {
           </select>
           <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={customClass === 'stock' ? 'AMD' : 'PEPEUSDT'} aria-label="Custom symbol"
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }} />
-          <button type="button" onClick={addCustom} disabled={!custom.trim() || total >= 8}>Add</button>
+          <button type="button" onClick={addCustom} disabled={!custom.trim() || total >= 8}>{tr('Add')}</button>
         </div>
       </fieldset>
 
       <fieldset className="field">
-        <legend>When do you need to be out?</legend>
+        <legend>{tr('When do you need to be out?')}</legend>
         <div className="horizons">
           {(config?.horizons || []).map((h) => (
             <label key={h.key} className={`chip ${horizon === h.key ? 'on' : ''}`}>
               <input type="radio" name="c-horizon" checked={horizon === h.key} onChange={() => setHorizon(h.key)} />
-              {h.key === 'now' ? 'Right now' : h.label.replace('Within ', '')}
+              {tr(h.key === 'now' ? 'Right now' : h.label.replace('Within ', ''))}
             </label>
           ))}
         </div>
       </fieldset>
 
       <button className="primary" type="submit" disabled={busy || total < 2 || total > 8 || !(Number(valueUsd) > 0)}>
-        {busy ? 'Checking the markets…' : `Compare ${total} holdings`}
+        {busy ? tr('Checking the markets…') : tr('Compare {n} holdings', { n: total })}
       </button>
     </form>
   );

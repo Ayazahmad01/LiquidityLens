@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { price, qty as fq, money } from '../lib/format.js';
+import { tr } from '../lib/i18n.js';
 
 // Same transform the engine applies (server/src/engine.js → transformBids).
 function transform(bids, mid, spreadAbs, a) {
@@ -135,7 +136,7 @@ export default function ExitLadder({ report, scenarioKey }) {
 
         <line x1={PAD.l} x2={W - PAD.r} y1={g.y(position.displayedPrice)} y2={g.y(position.displayedPrice)} className="displayed-line" />
         <text x={anchorEnd ? PAD.l + 8 : W - PAD.r} y={g.y(position.displayedPrice) - 8} className="displayed-label" textAnchor={anchorEnd ? 'start' : 'end'}>
-          Displayed price {price(position.displayedPrice, asset.quote)}
+          {tr('Displayed price {p}', { p: price(position.displayedPrice, asset.quote) })}
         </text>
 
         <line x1={g.x(g.q)} x2={g.x(g.q)} y1={PAD.t - 22} y2={H - PAD.b} className="qty-line" />
@@ -144,8 +145,8 @@ export default function ExitLadder({ report, scenarioKey }) {
         </text>
       </svg>
       <figcaption>
-        <span className="legend-item"><span className="key key-keep" />What you keep: {money(imm.netProceeds, asset.quote)}</span>
-        <span className="legend-item"><span className="key key-cost" />Exit cost{position.feeBps ? ' (impact + fees)' : ' (market impact)'}: {money(imm.costAbs, asset.quote)}</span>
+        <span className="legend-item"><span className="key key-keep" />{tr('What you keep: {v}', { v: money(imm.netProceeds, asset.quote) })}</span>
+        <span className="legend-item"><span className="key key-cost" />{tr(position.feeBps ? 'Exit cost (impact + fees): {v}' : 'Exit cost (market impact): {v}', { v: money(imm.costAbs, asset.quote) })}</span>
         <span className="caption-note">
           {asset.depthModel?.type === 'sqrt-impact'
             ? `Immediate full sale in the ${sc.label.toLowerCase()}, worked within about 5 minutes. This order book is modeled from real volume and volatility; it fills down to ${price(imm.worstFillPrice, asset.quote)}.`

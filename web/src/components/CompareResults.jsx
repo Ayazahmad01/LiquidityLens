@@ -1,4 +1,6 @@
 import { money, pct, costPct, RISK_COPY } from '../lib/format.js';
+import { tr } from '../lib/i18n.js';
+import AssetIcon from './AssetIcon.jsx';
 
 // Log scale: exit costs range from a few basis points to tens of percent.
 const MIN = 0.01;
@@ -32,13 +34,13 @@ export default function CompareResults({ data, onOpen }) {
       {ok.length > 0 && (
         <section className="ladder-wrap" aria-labelledby="cmp-chart-h">
           <div className="panel-head">
-            <h2 id="cmp-chart-h">What leaving would cost</h2>
+            <h2 id="cmp-chart-h">{tr('What leaving would cost')}</h2>
             <span className="provider">Log scale. Bar = normal market; line extends to stressed market.</span>
           </div>
           <div className="cmp-chart" role="img" aria-label="Exit cost comparison chart">
             {ok.map((r) => (
               <div className="cmp-row" key={r.symbol}>
-                <span className="cmp-name">{r.name}</span>
+                <span className="cmp-name"><AssetIcon symbol={r.symbol} assetClass={r.assetClass} size={22} />{r.name}</span>
                 <span className="cmp-track">
                   <span className="cmp-stress" style={{ left: `${pos(r.normal.costPct)}%`, width: `${Math.max(0, pos(r.stressed.costPct) - pos(r.normal.costPct))}%` }} />
                   <span className={`cmp-bar risk-${r.riskClass}`} style={{ width: `${Math.max(pos(r.normal.costPct), 0.8)}%` }} />
@@ -59,7 +61,7 @@ export default function CompareResults({ data, onOpen }) {
 
       <section className="score-panel table-wrap" aria-labelledby="cmp-table-h">
         <div className="panel-head">
-          <h2 id="cmp-table-h">From easiest to hardest</h2>
+          <h2 id="cmp-table-h">{tr('From easiest to hardest')}</h2>
           <span className="provider">Compared {new Date(data.comparedAt).toLocaleTimeString()}</span>
         </div>
         <div className="scroll-x">
@@ -76,7 +78,7 @@ export default function CompareResults({ data, onOpen }) {
                 <tr key={r.symbol}>
                   <td>{i + 1}</td>
                   <th scope="row">
-                    {r.name} <small className="muted">{r.symbol}</small>
+                    <span className="cmp-asset"><AssetIcon symbol={r.symbol} assetClass={r.assetClass} size={26} />{r.name}</span> <small className="muted">{r.symbol}</small>
                     <span className="tags">
                       <span className="tag">{{ stock: 'Stock', demo: 'Demo', crypto: 'Crypto', commodity: 'Commodity' }[r.assetClass]}</span>
                       {r.modeledDepth && <span className="tag tag-model" title="Order book modeled from real volume and volatility">Modeled depth</span>}
@@ -89,7 +91,7 @@ export default function CompareResults({ data, onOpen }) {
                   <td className="stress">{pct(r.stressed.costPct)}</td>
                   <td>{Number(r.spreadBps).toFixed(1)} bps</td>
                   <td>{r.pctOfDailyVolume < 0.001 ? '<0.001%' : pct(r.pctOfDailyVolume, 3)}</td>
-                  <td><button type="button" onClick={() => onOpen(r)}>Open</button></td>
+                  <td><button type="button" onClick={() => onOpen(r)}>{tr('Open')}</button></td>
                 </tr>
               ))}
             </tbody>
@@ -102,7 +104,7 @@ export default function CompareResults({ data, onOpen }) {
             ))}
           </ul>
         )}
-        <p className="hint">Open any row for the full report, AI explanation and on-chain registration.</p>
+        <p className="hint">{tr('Open any row for the full report, AI explanation and on-chain registration.')}</p>
       </section>
     </div>
   );

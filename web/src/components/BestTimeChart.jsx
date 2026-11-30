@@ -1,4 +1,5 @@
 import { pct } from '../lib/format.js';
+import { tr } from '../lib/i18n.js';
 
 // Exit cost if you sell now vs over 1h / 4h / 24h / 7d. Bars = normal market, dot = rough day.
 export default function BestTimeChart({ report, onPick }) {
@@ -18,8 +19,8 @@ export default function BestTimeChart({ report, onPick }) {
   return (
     <section className="best-time" aria-labelledby="bt-h">
       <div className="panel-head">
-        <h2 id="bt-h">Best time to sell</h2>
-        <span className="legend-mini"><i className="lg-bar" />Normal day <i className="lg-dot" />Rough day</span>
+        <h2 id="bt-h">{tr('Best time to sell')}</h2>
+        <span className="legend-mini"><i className="lg-bar" />{tr('Normal day')} <i className="lg-dot" />{tr('Rough day')}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Exit cost by timing. Cheapest: ${curve.find((c) => c.key === best)?.label}`}>
         {ticks.map((t) => (
@@ -47,15 +48,15 @@ export default function BestTimeChart({ report, onPick }) {
                 <circle cx={cx(i)} cy={y(c.stressedCostPct)} r="5.5" className="bt-dot" />
               )}
               <text x={cx(i)} y={y(c.normalCostPct) - 8} textAnchor="middle" className="bt-val">{pct(c.normalCostPct, c.normalCostPct < 1 ? 2 : 1)}</text>
-              <text x={cx(i)} y={H - P.b + 20} textAnchor="middle" className="bt-label">{c.label}</text>
+              <text x={cx(i)} y={H - P.b + 20} textAnchor="middle" className="bt-label">{tr(c.label)}</text>
               <text x={cx(i)} y={H - P.b + 38} textAnchor="middle" className="bt-sub">
-                {bad ? 'Too fast' : isBest ? 'Cheapest' : `±${pct(c.priceRisk1SigmaPct, 1)} swing`}
+                {bad ? tr('Too fast') : isBest ? tr('Cheapest') : tr('±{v} swing', { v: pct(c.priceRisk1SigmaPct, 1) })}
               </text>
             </g>
           );
         })}
       </svg>
-      <p className="hint">Waiting usually lowers the selling cost, but the price can move more while you wait (the ± swing). Tap a timing to recalculate.</p>
+      <p className="hint">{tr('Waiting usually lowers the selling cost, but the price can move more while you wait (the ± swing). Tap a timing to recalculate.')}</p>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { money, pct, price, qty } from '../lib/format.js';
+import { money, pct, price, qty, lossMoney, lossPct } from '../lib/format.js';
 
 const FEAS = { FEASIBLE: 'Feasible', STRAINED: 'Strained', UNREALISTIC: 'Unrealistic' };
 
@@ -21,7 +21,7 @@ export default function Scenarios({ report, selected, onSelect }) {
           >
             <span className="scenario-name">{s.label}</span>
             <span className="scenario-proceeds">{money(s.headline.netProceeds, q)}</span>
-            <span className="scenario-cost">−{money(s.headline.costAbs, q)} ({pct(s.headline.costPct)})</span>
+            <span className="scenario-cost">{lossMoney(s.headline.costAbs, q)} ({lossPct(s.headline.costPct)})</span>
             <span className="mini-bar"><span style={{ width: `${keep}%` }} /></span>
             <dl className="scenario-detail">
               {s.horizon ? (

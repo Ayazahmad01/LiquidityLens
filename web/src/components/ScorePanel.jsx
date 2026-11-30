@@ -1,4 +1,5 @@
 import { RISK_COPY } from '../lib/format.js';
+import { tr } from '../lib/i18n.js';
 
 const SHORT = {
   impact: 'Selling cost',
@@ -28,24 +29,24 @@ export default function ScorePanel({ report }) {
 
   return (
     <section className="score-panel" aria-labelledby="score-h">
-      <h2 id="score-h">Our assessment</h2>
+      <h2 id="score-h">{tr('Our assessment')}</h2>
       <div className="score-top">
         <svg className="ring" viewBox="0 0 140 140" role="img" aria-label={`Liquidity score ${score.value.toFixed(0)} out of 100, ${RISK_COPY[score.class].label}`}>
           <circle cx="70" cy="70" r={R} className="ring-track" />
           <circle cx="70" cy="70" r={R} className={`ring-fill ring-${tone}`} strokeDasharray={`${(score.value / 100) * C} ${C}`} transform="rotate(-90 70 70)" />
           <text x="70" y="68" textAnchor="middle" className="ring-num">{Math.round(score.value)}</text>
-          <text x="70" y="90" textAnchor="middle" className="ring-of">out of 100</text>
+          <text x="70" y="90" textAnchor="middle" className="ring-of">{tr('out of 100')}</text>
         </svg>
         <div className="score-words">
-          <span className={`badge badge-${score.class}`}>{RISK_COPY[score.class].label}</span>
-          <p>Higher is easier to sell. Six things decide it:</p>
+          <span className={`badge badge-${score.class}`}>{tr(RISK_COPY[score.class].label)}</span>
+          <p>{tr('Higher is easier to sell. Six things decide it:')}</p>
         </div>
       </div>
 
       <ul className="factors">
         {score.components.map((c) => (
           <li key={c.key}>
-            <span className="f-name">{SHORT[c.key] || c.label}</span>
+            <span className="f-name">{tr(SHORT[c.key] || c.label)}</span>
             <span className="f-track"><span className={`f-bar ${c.score >= 66 ? 'good' : c.score >= 33 ? 'mid' : 'bad'}`} style={{ width: `${Math.max(3, c.score)}%` }} /></span>
             <span className="f-val">{fmt(c)}</span>
           </li>
@@ -53,18 +54,18 @@ export default function ScorePanel({ report }) {
       </ul>
 
       {flags.length === 0 ? (
-        <p className="ok-text">Nothing worrying for a holding of this size.</p>
+        <p className="ok-text">{tr('Nothing worrying for a holding of this size.')}</p>
       ) : (
         <details className="flag-box">
           <summary>
             {crit.length > 0 && <span className="chip-n crit">{crit.length} critical</span>}
             {warn.length > 0 && <span className="chip-n warn">{warn.length} warning{warn.length > 1 ? 's' : ''}</span>}
-            <span className="chip-more">See what to watch</span>
+            <span className="chip-more">{tr('See what to watch')}</span>
           </summary>
           <ul className="flags">
             {flags.map((f) => (
               <li key={f.code} className={`flag flag-${f.severity}`}>
-                <span className="flag-sev">{f.severity === 'critical' ? 'Critical' : 'Warning'}</span>
+                <span className="flag-sev">{tr(f.severity === 'critical' ? 'Critical' : 'Warning')}</span>
                 <span>{f.message}</span>
               </li>
             ))}

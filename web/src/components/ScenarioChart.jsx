@@ -1,4 +1,5 @@
-import { money, pct } from '../lib/format.js';
+import { money, pct, lossMoney, lossPct } from '../lib/format.js';
+import { tr } from '../lib/i18n.js';
 
 const NAMES = { normal: 'Normal day', volatile: 'Volatile day', stressed: 'Rough day' };
 
@@ -9,8 +10,8 @@ export default function ScenarioChart({ report, selected, onSelect }) {
   return (
     <section className="scenario-chart" aria-labelledby="sc-h">
       <div className="panel-head">
-        <h2 id="sc-h">If markets turn rough</h2>
-        <span className="provider">Tap a row to redraw the order book</span>
+        <h2 id="sc-h">{tr('If markets turn rough')}</h2>
+        <span className="provider">{tr('Tap a row to redraw the order book')}</span>
       </div>
       <div className="sc-rows" role="radiogroup" aria-label="Market condition">
         {report.scenarios.map((s) => {
@@ -19,11 +20,11 @@ export default function ScenarioChart({ report, selected, onSelect }) {
           return (
             <button key={s.key} type="button" role="radio" aria-checked={selected === s.key}
               className={`sc-row sc-${s.key} ${selected === s.key ? 'on' : ''}`} onClick={() => onSelect(s.key)}>
-              <span className="sc-name">{NAMES[s.key]}</span>
+              <span className="sc-name">{tr(NAMES[s.key])}</span>
               <span className="sc-track"><span className="sc-bar" style={{ width: `${w}%` }} /></span>
-              <span className="sc-cost">−{money(s.headline.costAbs, q)} <em>{pct(s.headline.costPct)}</em></span>
+              <span className="sc-cost">{lossMoney(s.headline.costAbs, q)} <em>{lossPct(s.headline.costPct)}</em></span>
               <span className="sc-get">
-                You get <strong>{money(s.headline.netProceeds, q)}</strong>
+                {tr('You get')} <strong>{money(s.headline.netProceeds, q)}</strong>
                 {p && <span className={`sc-pnl ${p.pnlAbs >= 0 ? 'gain' : 'loss'}`}>{p.pnlAbs >= 0 ? '+' : '−'}{money(Math.abs(p.pnlAbs), q)}</span>}
               </span>
             </button>

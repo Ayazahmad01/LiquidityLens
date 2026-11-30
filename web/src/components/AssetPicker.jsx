@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { tr } from '../lib/i18n.js';
+import AssetIcon from './AssetIcon.jsx';
 
 export const CLASS_TABS = [
   ['stock', 'Stocks'],
@@ -11,11 +13,6 @@ export const CLASS_TABS = [
 const COMMODITY_EXTRAS = ['PAXGUSDT', 'GLD', 'SLV', 'USO'];
 const inTab = (a, tab) =>
   tab === 'commodity' ? a.assetClass === 'commodity' || COMMODITY_EXTRAS.includes(a.symbol) : a.assetClass === tab && !COMMODITY_EXTRAS.includes(a.symbol);
-
-function monogram(a) {
-  const s = a.symbol.replace(/USDT$/, '');
-  return s.slice(0, s.length > 4 ? 3 : 4);
-}
 
 /** value: { symbol, assetClass, custom?: boolean } */
 export default function AssetPicker({ assets, value, onChange }) {
@@ -42,7 +39,7 @@ export default function AssetPicker({ assets, value, onChange }) {
       <div className="tabs" role="tablist" aria-label="Asset type">
         {CLASS_TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-            {label}
+            {tr(label)}
           </button>
         ))}
       </div>
@@ -55,11 +52,11 @@ export default function AssetPicker({ assets, value, onChange }) {
               className={`tile ${on ? 'on' : ''}`}
               onClick={() => onChange({ symbol: a.symbol, assetClass: a.assetClass, custom: false })}
             >
-              <span className={`mono mono-${a.assetClass}`} aria-hidden="true">{monogram(a)}</span>
+              <AssetIcon symbol={a.symbol} assetClass={a.assetClass} size={38} />
               <span className="tile-text">
                 <span className="tile-name">{a.name.replace(/ \((demo data|thinner market)\)/, '')}</span>
                 <span className="tile-sym">
-                  {a.assetClass === 'demo' ? 'Illustrative' : a.assetClass === 'commodity' ? `Priced per ${a.unit}` : a.symbol.replace(/USDT$/, ' / USDT')}
+                  {a.assetClass === 'demo' ? tr('Illustrative') : a.assetClass === 'commodity' ? tr('Priced per {u}', { u: a.unit }) : a.symbol.replace(/USDT$/, ' / USDT')}
                 </span>
               </span>
             </button>
@@ -68,7 +65,7 @@ export default function AssetPicker({ assets, value, onChange }) {
       </div>
       {canCustom && (
         <label className={`custom-row ${value?.custom ? 'on' : ''}`}>
-          <span>{tab === 'stock' ? 'Or type any US ticker' : 'Or type any Binance pair'}</span>
+          <span>{tr(tab === 'stock' ? 'Or type any US ticker' : 'Or type any Binance pair')}</span>
           <input
             value={custom}
             placeholder={tab === 'stock' ? 'AMD, NFLX, BRK.B' : 'PEPEUSDT'}

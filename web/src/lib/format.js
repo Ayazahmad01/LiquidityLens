@@ -47,3 +47,14 @@ export const RISK_COPY = {
   HIGH: { label: 'High exit risk', tone: 'cost' },
   SEVERE: { label: 'Severe exit risk', tone: 'stress' },
 };
+
+/** Exit cost as a signed amount: a cost shows as −$x; a tiny gain (bid above last price) as +$x. */
+export function lossMoney(x, quote = 'USD') {
+  const n = Number(x);
+  return n < 0 ? `+${money(-n, quote)}` : `−${money(n, quote)}`;
+}
+/** Percentage without a stray minus: a negative cost reads as +x%. */
+export function lossPct(x, d = 2) {
+  const n = Number(x);
+  return n < 0 ? `+${pct(-n, d)}` : pct(n, d);
+}

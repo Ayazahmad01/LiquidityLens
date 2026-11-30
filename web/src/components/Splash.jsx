@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
+import { tr } from '../lib/i18n.js';
 
 const DURATION = 4000;
 
 // 4-second intro: candles rise inside the lens, name and tagline fade in. Tap, click or any key skips.
-// Shown once per browser session so refreshing does not replay it.
 export default function Splash() {
-  const [phase, setPhase] = useState(() => {
-    try { return sessionStorage.getItem('ll-splash') ? 'done' : 'show'; } catch { return 'show'; }
-  });
+  const [phase, setPhase] = useState('show');
 
   useEffect(() => {
     if (phase !== 'show') return undefined;
@@ -19,7 +17,6 @@ export default function Splash() {
 
   useEffect(() => {
     if (phase !== 'leaving') return undefined;
-    try { sessionStorage.setItem('ll-splash', '1'); } catch { /* ignore */ }
     const t = setTimeout(() => setPhase('done'), 450);
     return () => clearTimeout(t);
   }, [phase]);
@@ -44,9 +41,9 @@ export default function Splash() {
           <line x1="39" y1="39" x2="49" y2="49" stroke="#fff" strokeWidth="5.4" strokeLinecap="round" className="sp-handle" />
         </svg>
         <h1 className="splash-name">Liquidity<span>Lens</span></h1>
-        <p className="splash-tag">See what selling really costs</p>
+        <p className="splash-tag">{tr('See what selling really costs')}</p>
         <div className="splash-bar"><span /></div>
-        <p className="splash-skip">Tap anywhere to skip</p>
+        <p className="splash-skip">{tr('Tap anywhere to skip')}</p>
       </div>
     </div>
   );

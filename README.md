@@ -114,6 +114,22 @@ The repo is Vercel-ready: `vercel.json` builds the website into `web/dist` (serv
 
 Serverless notes: storage lives in `/tmp` and is not shared between instances. The browser therefore sends the report back with explain/ask/registration requests, and the server accepts it when the ID matches. On-chain records are permanent, so **Verify a saved file** always works. "Look up by ID" only finds reports on the same warm instance.
 
+## Gemini features (MLH: Best Use of Gemini API)
+
+LiquidityLens uses the Google Gemini API in five places. All of them need only `GEMINI_API_KEY`.
+
+| Feature | Gemini capability | Where |
+|---|---|---|
+| **Talk to it**: "I have 2 BTC bought at 60k, sell this week" (English, Urdu, Roman Urdu, or voice) | Function calling (`analyze_position`, `compare_assets`) | `server/src/assistant.js`, `AssistantBar.jsx` |
+| **Screenshot to portfolio**: upload or paste a screenshot of any broker/wallet app | Vision + structured JSON output (`responseSchema`) | `server/src/portfolio.js`, `PortfolioPanel.jsx` |
+| **Why it's moving today**: 3 reasons + mood + source links | Google Search grounding (`google_search` tool) | `server/src/news.js`, `NewsCard.jsx` |
+| **Plain-language explainer + Q&A** | JSON mode, grounding check on every number | `server/src/explainer.js`, `AIInsight.jsx` |
+| **Urdu mode** (EN / اردو toggle) | Multilingual generation, Urdu digits normalised for the number check | all of the above |
+
+Every number still comes from our deterministic engine: Gemini reads, explains and routes, and a grounding check rejects any figure that is not in the report. If Gemini is busy (503/429) the app retries, tries backup models (`gemini-flash-lite-latest`, …), and finally falls back to a rule-based explainer or parser, so a demo never breaks.
+
+Optional: `GEMINI_MODEL` picks the model for these features (default `gemini-flash-latest`).
+
 ## Demo script (≈3 minutes)
 
 1. **Hook:** "The screen says $10,000. What do you actually get?" Pick **ABC Token (demo data)**, 1,000, *Right now* → **Analyze**.

@@ -3,6 +3,7 @@ import { CHAIN, registerOnChain, verifyReport, txUrl, addressUrl } from '../lib/
 import { hashReport } from '../lib/hash.js';
 import { api } from '../lib/api.js';
 import { short } from '../lib/format.js';
+import { tr } from '../lib/i18n.js';
 
 const STATUS_COPY = {
   MATCH: { title: 'Fingerprint matches', body: 'This report is identical to the version registered on Avalanche.', tone: 'keep' },
@@ -25,8 +26,8 @@ function Result({ r }) {
   const c = STATUS_COPY[r.status];
   return (
     <div className={`verify-result tone-${c.tone}`} role="status">
-      <strong>{c.title}{r.label ? `: ${r.label}` : ''}</strong>
-      <p>{c.body}</p>
+      <strong>{tr(c.title)}{r.label ? `: ${r.label}` : ''}</strong>
+      <p>{tr(c.body)}</p>
       {r.tamperNote && <p className="hint">{r.tamperNote}</p>}
       <dl className="hash-pair">
         <div><dt>Report ID</dt><dd>{r.reportId}</dd></div>
@@ -46,12 +47,12 @@ export default function ReportPanel({ report, fingerprint, explanationReady, onR
   const [lookupId, setLookupId] = useState('');
   const [recent, setRecent] = useState([]);
   const fileRef = useRef(null);
-  const reg = report.registration;
+  const reg = report?.registration;
   const configured = /^0x[0-9a-fA-F]{40}$/.test(CHAIN.registry);
 
   useEffect(() => {
     api.reports().then(setRecent).catch(() => {});
-  }, [report.id, reg]);
+  }, [report?.id, reg]);
 
   async function run(label, fn) {
     setBusy(label);
@@ -71,7 +72,7 @@ export default function ReportPanel({ report, fingerprint, explanationReady, onR
       const receipt = await registerOnChain({ reportId: report.id, reportHash: fingerprint.reportHash, metadata: fingerprint.metadata });
       const saved = await api.saveRegistration(report.id, receipt, report);
       onRegistered(saved);
-      setMsg('Registered. The fingerprint is now on Avalanche.');
+      setMsg(tr('Registered. The fingerprint is now on Avalanche.'));
     });
 
   const verify = (rep, label, tamperNote) =>
@@ -113,57 +114,63 @@ export default function ReportPanel({ report, fingerprint, explanationReady, onR
   return (
     <section className="report-panel" aria-labelledby="rep-h">
       <div className="panel-head">
-        <h2 id="rep-h">Your tamper-proof record</h2>
+        <h2 id="rep-h">{tr('Your tamper-proof record')}</h2>
         <span className="provider">{CHAIN.name}</span>
       </div>
       <p className="hint">
-        Only the report ID, its fingerprint, a timestamp and short metadata go on-chain. Your holdings and the full report stay off-chain.
-        A matching fingerprint proves the report was not changed. It does not prove the market data or analysis was correct.
+        {tr('Only the report ID, its fingerprint, a timestamp and short metadata go on-chain. Your holdings and the full report stay off-chain. A matching fingerprint proves the report was not changed. It does not prove the market data or analysis was correct.')}
       </p>
 
+      {report && (<>
       <dl className="fingerprint">
-        <div><dt>Report ID</dt><dd>{report.id}</dd></div>
-        <div><dt>Fingerprint (keccak256)</dt><dd><code>{fingerprint.reportHash}</code></dd></div>
-        <div><dt>On-chain key</dt><dd><code>{short(fingerprint.reportIdBytes32, 10)}</code></dd></div>
-        <div><dt>On-chain metadata</dt><dd>{fingerprint.metadata}</dd></div>
+        <div><dt>{tr('Report ID')}</dt><dd>{report.id}</dd></div>
+        <div><dt>{tr('Fingerprint (keccak256)')}</dt><dd><code>{fingerprint.reportHash}</code></dd></div>
+        <div><dt>{tr('On-chain key')}</dt><dd><code>{short(fingerprint.reportIdBytes32, 10)}</code></dd></div>
+        <div><dt>{tr('On-chain metadata')}</dt><dd>{fingerprint.metadata}</dd></div>
         <div>
-          <dt>Contract</dt>
+          <dt>{tr('Contract')}</dt>
           <dd>{configured ? <a href={addressUrl(CHAIN.registry)} target="_blank" rel="noreferrer">{short(CHAIN.registry, 6)}</a> : 'Not configured: set VITE_REGISTRY_ADDRESS in web/.env'}</dd>
         </div>
         <div>
-          <dt>Transaction</dt>
-          <dd>{reg ? <a href={txUrl(reg.txHash)} target="_blank" rel="noreferrer">{short(reg.txHash, 8)}</a> : 'Not registered yet'}</dd>
+          <dt>{tr('Transaction')}</dt>
+          <dd>{reg ? <a href={txUrl(reg.txHash)} target="_blank" rel="noreferrer">{short(reg.txHash, 8)}</a> : tr('Not registered yet')}</dd>
         </div>
-        <div><dt>Status</dt><dd className={reg ? 'tone-keep' : ''}>{reg ? `Registered in block ${reg.blockNumber ?? '—'}` : 'Draft (fingerprint can still change)'}</dd></div>
+        <div><dt>{tr('Status')}</dt><dd className={reg ? 'tone-keep' : ''}>{reg ? tr('Registered in block {b}', { b: reg.blockNumber ?? '—' }) : tr('Draft (fingerprint can still change)')}</dd></div>
       </dl>
 
       <div className="actions">
         {!reg && (
           <button className="primary" onClick={register} disabled={!!busy || !configured || !explanationReady}
             title={!explanationReady ? 'Wait for the explanation so it is included in the fingerprint' : undefined}>
-            {busy === 'register' ? 'Confirm in Core wallet…' : 'Register on Avalanche'}
+            {tr(busy === 'register' ? 'Confirm in Core wallet…' : 'Register on Avalanche')}
           </button>
         )}
         <button onClick={() => verify(report, 'this report')} disabled={!!busy || !configured}>
-          {busy === 'verify' ? 'Checking chain…' : 'Verify this report'}
+          {tr(busy === 'verify' ? 'Checking chain…' : 'Verify this report')}
         </button>
-        <button onClick={tamper} disabled={!!busy || !configured || !reg}>Verify a tampered copy</button>
-        <button onClick={() => download(report)}>Download report</button>
-        <button onClick={() => fileRef.current?.click()} disabled={!configured}>Verify a saved file</button>
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} />
+        <button onClick={tamper} disabled={!!busy || !configured || !reg}>{tr('Verify a tampered copy')}</button>
+        <button onClick={() => download(report)}>{tr('Download report')}</button>
+        <button onClick={() => fileRef.current?.click()} disabled={!configured}>{tr('Verify a saved file')}</button>
       </div>
-      {!explanationReady && !reg && <p className="hint">Registration unlocks once the explanation is ready, so the fingerprint covers it.</p>}
+      {!explanationReady && !reg && <p className="hint">{tr('Registration unlocks once the explanation is ready, so the fingerprint covers it.')}</p>}
+      </>)}
+      {!report && (
+        <div className="actions">
+          <button onClick={() => fileRef.current?.click()} disabled={!configured}>{tr('Verify a saved file')}</button>
+        </div>
+      )}
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} />
       {msg && <p className="ok-text" role="status">{msg}</p>}
 
       <form className="lookup" onSubmit={lookup}>
         <label>
-          <span>Verify a stored report by ID</span>
+          <span>{tr('Verify a stored report by ID')}</span>
           <input list="recent-ids" value={lookupId} onChange={(e) => setLookupId(e.target.value)} placeholder="LL-20261128-ABC123" pattern="LL-\d{8}-[A-Z0-9]{6}" />
         </label>
         <datalist id="recent-ids">
           {recent.map((r) => <option key={r.id} value={r.id}>{`${r.symbol}, ${r.riskClass}${r.registered ? ', registered' : ''}`}</option>)}
         </datalist>
-        <button type="submit" disabled={!!busy || !configured || !lookupId}>Look up and verify</button>
+        <button type="submit" disabled={!!busy || !configured || !lookupId}>{tr('Look up and verify')}</button>
       </form>
 
       <Result r={result} />
